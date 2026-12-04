@@ -148,17 +148,17 @@
         const data = await response.json();
         room = new Room();
 
-        room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-          const element = track.attach();
-          if (track.kind === Track.Kind.Video) {
-            remoteVideo.replaceWith(element);
-            element.id = "remoteVideo";
-            element.autoplay = true;
-            element.playsInline = true;
-          } else if (track.kind === Track.Kind.Audio) {
-            document.body.appendChild(element);
-          }
-        });
+        room.on(RoomEvent.TrackSubscribed, (track) => {
+  if (track.kind === Track.Kind.Video) {
+    track.attach(remoteVideo);
+  } else if (track.kind === Track.Kind.Audio) {
+    const element = track.attach();
+    document.body.appendChild(element);
+  }
+});
+          
+          
+    
 
         room.on(RoomEvent.Disconnected, () => {
           clearVideos();
