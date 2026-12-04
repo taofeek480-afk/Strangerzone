@@ -1,0 +1,14 @@
+
+{
+  "name": "strangerzone",
+  "version": "1.0.0",
+  "description": "StrangerZone video chat website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "livekit-server-sdk": "^2.9.6"
+  }
+}
