@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StrangerZone - Meet New People</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #101018;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    header {
+      padding: 20px;
+      background: #191925;
+      font-size: 25px;
+      font-weight: bold;
+    }
+    header span { color: #8b5cf6; }
+    .container {
+      max-width: 850px;
+      margin: auto;
+      padding: 20px;
+    }
+    .videos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 25px 0;
+    }
+    .video-box {
+      background: #252535;
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 210px;
+      position: relative;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      min-height: 210px;
+      object-fit: cover;
+    }
+    .video-label {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: #0009;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    #status { color: #c4b5fd; margin: 18px; }
+    button {
+      border: 0;
+      border-radius: 30px;
+      padding: 14px 25px;
+      margin: 7px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #start { background: #8b5cf6; color: white; }
+    #next { background: #333344; color: white; }
+    button:disabled { opacity: .5; }
+    footer { color: #aaa; padding: 25px; font-size: 13px; }
+    @media(max-width: 600px) {
+      .videos { grid-template-columns: 1fr; }
+      .video-box { min-height: 230px; }
+    }
+  </style>
+</head>
+<body>
+  <header>Stranger<span>Zone</span></header>
+
+  <main class="container">
+    <h2>Meet someone new</h2>
+    <p>Connect face-to-face with people around the world.</p>
+
+    <div class="videos">
+      <div class="video-box">
+        <video id="localVideo" autoplay muted playsinline></video>
+        <div class="video-label">You</div>
+      </div>
+      <div class="video-box">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="video-label">Stranger</div>
+      </div>
+    </div>
+
+    <p id="status">Ready when you are.</p>
+
+    <button id="start">Start video chat</button>
+    <button id="next" disabled>Next stranger</button>
+  </main>
+
+  <footer>Be respectful. Protect your privacy. Never share personal information.</footer>
+
+  <script type="module">
+    import { Room, RoomEvent, Track } from
+      "https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.esm.mjs";
+
+    const startButton = document.getElementById("start");
+    const nextButton = document.getElementById("next");
+    const statusText = document.getElementById("status");
+    const localVideo = document.getElementById("localVideo");
+    const remoteVideo = document.getElementById("remoteVideo");
+
+    let room = null;
+
+    function setStatus(message) {
+      statusText.textContent = message;
+    }
+
+    function clearVideos() {
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+    }
+
+    async function disconnectRoom() {
+      if (room) {
+        await room.disconnect();
+        room = null;
+      }
+      clearVideos();
+      nextButton.disabled = true;
+    }
+
+    async function startChat() {
+      startButton.disabled = true;
+      setStatus("Connecting...");
+
+      try {
+        const response = await fetch("/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+
+        if (!response.ok) {
+          throw new Error("The video server is not ready yet.");
+        }
+
+        const data = await response.json();
+        room = new Room();
+
+        room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+          const element = track.attach();
+          if (track.kind === Track.Kind.Video) {
+            remoteVideo.replaceWith(element);
+            element.id = "remoteVideo";
+            element.autoplay = true;
+            element.playsInline = true;
+          } else if (track.kind === Track.Kind.Audio) {
+            document.body.appendChild(element);
+          }
+        });
+
+        room.on(RoomEvent.Disconnected, () => {
+          clearVideos();
+          setStatus("Disconnected.");
+          startButton.disabled = false;
+          nextButton.disabled = true;
+        });
+
+        await room.connect(data.url, data.token);
+        await room.localParticipant.enableCameraAndMicrophone();
+
+        const videoPublication =
+          room.localParticipant.getTrackPublication(Track.Source.Camera);
+
+        if (videoPublication && videoPublication.videoTrack) {
+          videoPublication.videoTrack.attach(localVideo);
+        }
+
+        setStatus("Connected! Waiting for someone to join.");
+        nextButton.disabled = false;
+      } catch (error) {
+        console.error(error);
+        setStatus(error.message || "Connection failed. Please try again.");
+        await disconnectRoom();
+      } finally {
+        startButton.disabled = false;
+      }
+    }
+
+    startButton.addEventListener("click", startChat);
+
+    nextButton.addEventListener("click", async () => {
+      setStatus("Looking for the next person...");
+      await disconnectRoom();
+      startChat();
+    });
+  </script>
+</body>
+</html>
