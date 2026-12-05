@@ -100,8 +100,13 @@
 
   <footer>Be respectful. Protect your privacy. Never share personal information.</footer>
 
-  <script type="module">
-    import { Room, RoomEvent, Track } from
+  <script type="module">import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+  const supabase = createClient(const supabase = createClient(
+  'https://hqihzpvxiewvknzywovy.supabase.co',
+  'sb_publishable_YOUR_ACTUAL_KEY_HERE'
+);
+ 
+);  import { Room, RoomEvent, Track } from
       "https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.esm.mjs";
 
     const startButton = document.getElementById("start");
@@ -110,7 +115,50 @@
     const localVideo = document.getElementById("localVideo");
     const remoteVideo = document.getElementById("remoteVideo");
 
-    let room = null;
+    let room = null;const authPanel = document.getElementById('authPanel');
+const appMain = document.querySelector('main');
+const emailInput = document.getElementById('email');
+const passwordInput = document.getElementById('password');
+const authMessage = document.getElementById('authMessage');
+
+appMain.style.display = 'none';
+
+document.getElementById('signup').onclick = async () => {
+  const { error } = await supabase.auth.signUp({
+    email: emailInput.value,
+    password: passwordInput.value
+  });
+
+  authMessage.textContent = error
+    ? error.message
+    : 'Account created! Check your email if confirmation is required.';
+};
+
+document.getElementById('login').onclick = async () => {
+  const { error } = await supabase.auth.signInWithPassword({
+    email: emailInput.value,
+    password: passwordInput.value
+  });
+
+  authMessage.textContent = error
+    ? error.message
+    : 'Login successful!';
+};
+
+async function checkLogin() {
+  const { data } = await supabase.auth.getSession();
+
+  if (data.session) {
+    authPanel.style.display = 'none';
+    appMain.style.display = 'block';
+  } else {
+    authPanel.style.display = 'block';
+    appMain.style.display = 'none';
+  }
+}
+
+supabase.auth.onAuthStateChange(() => checkLogin());
+checkLogin();
 
     function setStatus(message) {
       statusText.textContent = message;
